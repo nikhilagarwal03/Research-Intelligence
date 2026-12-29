@@ -1,0 +1,289 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String          @id @default(cuid())
+  email          String          @unique
+  name           String
+  passwordHash   String          @map("password_hash")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  knowledgeBases KnowledgeBase[]
+  documents      Document[]
+  chunks         Chunk[]
+  conversations      Conversation[]
+  queryTraces        QueryTrace[]
+  evaluationDatasets EvaluationDataset[]
+  evaluationRuns     EvaluationRun[]
+
+  @@map("users")
+}
+
+model KnowledgeBase {
+  id            String         @id @default(cuid())
+  userId        String         @map("user_id")
+  name          String
+  description   String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents     Document[]
+  chunks        Chunk[]
+  conversations      Conversation[]
+  queryTraces        QueryTrace[]
+  evaluationDatasets EvaluationDataset[]
+  evaluationRuns     EvaluationRun[]
+
+  @@index([userId])
+  @@map("knowledge_bases")
+}
+
+model Document {
+  id                String                  @id @default(cuid())
+  userId            String                  @map("user_id")
+  knowledgeBaseId   String                  @map("knowledge_base_id")
+  title             String
+  originalFileName  String                  @map("original_file_name")
+  fileType          String                  @map("file_type")
+  mimeType          String                  @map("mime_type")
+  fileSize          Int                     @map("file_size")
+  storageKey        String                  @map("storage_key")
+  checksum          String
+  status            String                  @default("Uploaded")
+  author            String?
+  pageCount         Int?                    @map("page_count")
+  chunkCount        Int                     @default(0) @map("chunk_count")
+  extractedMetadata Json?                   @map("extracted_metadata")
+  extractedText     String?                 @map("extracted_text")
+  errorMessage      String?                 @map("error_message")
+  activeVersion     Int                     @default(1) @map("active_version")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
+
+  user          User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase           @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  chunks        Chunk[]
+  jobs          DocumentProcessingJob[]
+
+  @@index([userId])
+  @@index([knowledgeBaseId])
+  @@index([status])
+  @@map("documents")
+}
+
+model DocumentProcessingJob {
+  id           String    @id @default(cuid())
+  documentId   String    @map("document_id")
+  jobId        String?   @map("job_id")
+  status       String
+  attempt      Int       @default(1)
+  errorMessage String?   @map("error_message")
+  startedAt    DateTime? @map("started_at")
+  finishedAt   DateTime? @map("finished_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("document_processing_jobs")
+}
+
+model Chunk {
+  id               String   @id @default(cuid())
+  userId           String   @map("user_id")
+  knowledgeBaseId  String   @map("knowledge_base_id")
+  documentId       String   @map("document_id")
+  documentVersion  Int      @map("document_version")
+  isActive         Boolean  @default(false) @map("is_active")
+  chunkOrder       Int      @map("chunk_order")
+  text             String
+  pageNumber       Int?     @map("page_number")
+  sectionTitle     String?  @map("section_title")
+  charStart        Int?     @map("char_start")
+  charEnd          Int?     @map("char_end")
+  tokenCount       Int?     @map("token_count")
+  embeddingModel   String   @map("embedding_model")
+  embeddingVersion String   @map("embedding_version")
+  metadata         Json?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  document      Document      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, knowledgeBaseId, isActive])
+  @@index([documentId, documentVersion, isActive])
+  @@map("chunks")
+}
+
+model Conversation {
+  id              String       @id @default(cuid())
+  userId          String       @map("user_id")
+  knowledgeBaseId String       @map("knowledge_base_id")
+  title           String
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  messages      Message[]
+  queryTraces   QueryTrace[]
+
+  @@index([userId, knowledgeBaseId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String   @map("conversation_id")
+  role           String
+  content        String
+  abstained      Boolean  @default(false)
+  citations      Json?
+  queryTraceId   String?  @map("query_trace_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model QueryTrace {
+  id                   String   @id @default(cuid())
+  userId               String   @map("user_id")
+  knowledgeBaseId      String   @map("knowledge_base_id")
+  conversationId       String   @map("conversation_id")
+  originalQuestion     String   @map("original_question")
+  processedQuery       String?  @map("processed_query")
+  retrievalMethod      String   @map("retrieval_method")
+  retrievalSettings    Json     @map("retrieval_settings")
+  retrievedChunks      Json     @map("retrieved_chunks")
+  rerankedResults      Json?    @map("reranked_results")
+  finalContextChunkIds Json     @map("final_context_chunk_ids")
+  modelName            String   @map("model_name")
+  promptVersion        String   @map("prompt_version")
+  answer               String
+  abstained            Boolean  @default(false)
+  citations            Json
+  timings              Json
+  tokenUsage           Json?    @map("token_usage")
+  errors               Json?
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  conversation  Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, knowledgeBaseId, createdAt])
+  @@index([conversationId])
+  @@map("query_traces")
+}
+
+model EvaluationDataset {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  knowledgeBaseId String   @map("knowledge_base_id")
+  name            String
+  version         String
+  description     String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase    @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  cases         EvaluationCase[]
+  runs          EvaluationRun[]
+
+  @@unique([userId, name, version])
+  @@index([userId, knowledgeBaseId])
+  @@map("evaluation_datasets")
+}
+
+model EvaluationCase {
+  id                  String   @id @default(cuid())
+  datasetId           String   @map("dataset_id")
+  question            String
+  questionType        String   @map("question_type")
+  expectedAnswer      String?  @map("expected_answer")
+  relevantDocumentIds Json     @map("relevant_document_ids")
+  relevantChunkIds    Json     @map("relevant_chunk_ids")
+  expectedCitations   Json     @map("expected_citations")
+  shouldAbstain       Boolean  @default(false) @map("should_abstain")
+  reviewerNotes       String?  @map("reviewer_notes")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  dataset EvaluationDataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  results EvaluationResult[]
+
+  @@index([datasetId])
+  @@map("evaluation_cases")
+}
+
+model EvaluationRun {
+  id                     String    @id @default(cuid())
+  userId                 String    @map("user_id")
+  knowledgeBaseId        String    @map("knowledge_base_id")
+  datasetId              String    @map("dataset_id")
+  datasetName            String    @map("dataset_name")
+  datasetVersion         String    @map("dataset_version")
+  datasetSize            Int       @map("dataset_size")
+  retrievalMethod        String    @map("retrieval_method")
+  topK                   Int       @map("top_k")
+  embeddingModel         String    @map("embedding_model")
+  rerankerModel          String?   @map("reranker_model")
+  llmModel               String    @map("llm_model")
+  promptVersion          String    @map("prompt_version")
+  evaluatorModel         String?   @map("evaluator_model")
+  evaluatorPromptVersion String?   @map("evaluator_prompt_version")
+  status                 String    @default("Running")
+  summaryMetrics         Json      @map("summary_metrics")
+  operationalSummary     Json      @map("operational_summary")
+  errorCount             Int       @default(0) @map("error_count")
+  skippedCount           Int       @default(0) @map("skipped_count")
+  durationMs             Int?      @map("duration_ms")
+  createdAt              DateTime  @default(now()) @map("created_at")
+
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase      @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  dataset       EvaluationDataset  @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  results       EvaluationResult[]
+
+  @@index([userId, datasetId])
+  @@map("evaluation_runs")
+}
+
+model EvaluationResult {
+  id                 String   @id @default(cuid())
+  runId              String   @map("run_id")
+  caseId             String   @map("case_id")
+  question           String
+  shouldAbstain      Boolean  @default(false) @map("should_abstain")
+  abstained          Boolean  @default(false)
+  generatedAnswer    String?  @map("generated_answer")
+  retrievedChunks    Json     @map("retrieved_chunks")
+  citations          Json
+  retrievalMetrics   Json     @map("retrieval_metrics")
+  answerMetrics      Json     @map("answer_metrics")
+  citationMetrics    Json     @map("citation_metrics")
+  timings            Json?
+  tokenUsage         Json?    @map("token_usage")
+  rawEvaluatorOutput Json?    @map("raw_evaluator_output")
+  errorMessage       String?  @map("error_message")
+  skipped            Boolean  @default(false)
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  run  EvaluationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  case EvaluationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@map("evaluation_results")
+}
+
