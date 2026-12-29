@@ -32,7 +32,7 @@ services:
       - qdrantdata:/qdrant/storage
 
   api:
-    image: ghcr.io/${GITHUB_OWNER:-your-github-username}/research-intelligence-api:latest
+    image: ghcr.io/${GITHUB_OWNER:-nikhilagarwal03}/research-intelligence-api:latest
     restart: unless-stopped
     env_file:
       - .env
@@ -56,7 +56,7 @@ services:
         condition: service_started
 
   web:
-    image: ghcr.io/${nikhilagarwal03}/research-intelligence-web:latest
+    image: ghcr.io/${GITHUB_OWNER:-nikhilagarwal03}/research-intelligence-web:latest
     restart: unless-stopped
     ports:
       - "3000:3000"
