@@ -118,10 +118,26 @@ npm run build       # Full production build
 
 ---
 
+## Benchmark Snapshot (4-Paper Corpus)
+
+Evaluated on **56 pages (290 chunks)** across *Attention Is All You Need*, *BERT*, *RAG*, and *DPR* (`12` cases covering factual, multi-doc, table, similar-terminology, ambiguous, and unanswerable queries; `topK = 5`):
+
+| Method | MRR | Answer Coverage | Citation Precision | Citation Recall | Abstention Precision | Faithfulness | Avg Latency |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **BM25** | `1.000` | `0.800` | `0.800` | `0.700` | `0.500` | `1.000` | `2,182 ms` |
+| **Dense** | `1.000` | `0.800` | `0.800` | `0.700` | `0.500` | `0.909` | `2,990 ms` |
+| **Hybrid (RRF)** | `1.000` | `0.900` | `0.900` | `0.800` | `0.667` | `0.909` | `3,183 ms` |
+| **Hybrid + Rerank** | `1.000` | **`1.000`** | **`1.000`** | **`0.850`** | **`1.000`** | **`1.000`** | `7,747 ms` |
+
+See [Benchmark Results](docs/BENCHMARK_RESULTS.md) for the full operational breakdown.
+
+---
+
 ## Docs
 
 - [Architecture & Vector Index Setup](docs/ARCHITECTURE.md)
 - [Benchmark & Evaluation Guide](docs/BENCHMARKS.md)
+- [Benchmark Results (4-Paper Corpus)](docs/BENCHMARK_RESULTS.md)
 - [Backup & Recovery Guide](docs/BACKUP_AND_RECOVERY.md)
 
 ---
